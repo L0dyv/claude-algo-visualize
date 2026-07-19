@@ -30,6 +30,10 @@ function hlLines(id,line){
 //         if(s.lk&&s.lk.indexOf(i)>=0)return' lk';
 //         return'';
 //       }
+// ⚠ 真实 steps 数据直接替换下方 var steps=[...] 的占位——模板末尾自带 render()，
+//    脚本一加载就执行，不能等到模板之后才给 steps 赋值。
+// ⚠ 'xx-svg' 等 id 要与 animation-html.html 骨架里的 xx-* 前缀一起替换；
+//    同页多个动画时 steps/cur/render/go/clsFn 全部按前缀改名（参考 heap_overview.html 的 ppR/bhR/hsR）。
 // ============================================================
 var steps=[/* ... 你的 steps 数据 ... */], cur=0;
 function render(){
@@ -98,6 +102,7 @@ function renderStep(svgId,capId,pbId,nbId,dotsId,steps,cur){
 // ============================================================
 // 模板 C：纯数组动画（简单排序、队列、栈）
 // 使用场景：没有树形结构、只需数组条状视图的场景
+// ⚠ 注意事项同模板 A：数据填进占位处、HTML/JS 两边 id 同步替换、多动画改名隔离。
 // ============================================================
 var steps=[/* ... 你的 steps 数据 ... */], cur=0;
 function render(){
@@ -119,7 +124,8 @@ render();
 
 
 // ============================================================
-// 键盘导航（所有动画页面都应加这段）
+// 键盘导航（绑定全局 go，单动画页面直接加；
+// 同页多动画时 go 已改名——挑一个主动画绑定，或不加）
 // ============================================================
 document.addEventListener('keydown',function(e){
   if(e.key==='ArrowLeft') go(-1);
