@@ -84,7 +84,7 @@ hr{border:none;border-top:1px solid var(--bd);margin:28px 0}
 <div class="c">
 
 <h1>堆 · 全景梳理</h1>
-<p class="sub">从定义到堆排序，一次串起来</p>
+<p class="sub">反复要拿最值时，排序太贵、遍历太慢——堆是介于两者之间恰到好处的折中</p>
 
 <div class="toc">
 <div class="toc-t">目录</div>
@@ -98,17 +98,13 @@ hr{border:none;border-top:1px solid var(--bd);margin:28px 0}
 <a href="#s7">7. 总结：全景图</a>
 </div>
 
+<p>有一类需求反复出现：任务调度器要不断挑"最紧急的任务"先执行；Dijkstra 要不断挑"当前离起点最近的未访问节点"；合并 k 个有序链表要不断挑"k 个头节点里最小的那个"。共同点是——数据在不断增删，但每一步都要快速拿到当前的最值。</p>
+<p>朴素的办法有两种，都不够好。一种是每次都重新排序或整体遍历一遍找最值——插入一次、删除一次就要付出 O(n) 甚至 O(n log n) 的代价，而且这次排的序，下次操作后大半就作废了。另一种是让数组时刻保持完全有序（插入时按位插入）——查最值是 O(1)，但插入要挪动数据，同样要 O(n)。两种做法都在为"用不上的信息"付费：要么排了序却只用得上最值，要么查得快却插入慢。</p>
+<p>堆的思路是只维持"不完全的有序"——只保证父节点和子节点之间的大小关系，兄弟之间、跨层之间一概不管。用这一点点约束换来的是：拿最值 O(1)，插入和删除都只要 O(log n)。下面从它的定义开始。</p>
+
 <!-- ===== 1 ===== -->
 <h2 id="s1">1. 堆的定义</h2>
-<p>堆要同时满足两个条件：</p>
-<p><b>形状条件</b>：必须是<b>完全二叉树</b>——除了最后一层，每层都填满；最后一层从左到右连续填，不能有空洞。</p>
-<p><b>值条件</b>（二选一）：大根堆（父 ≥ 子）或小根堆（父 ≤ 子）。</p>
-
-<h3>形式化定义（PDF / 王道）</h3>
-<p>若 n 个关键字序列 L[1…n]（下标从 1 起）满足以下某一条，则称为堆：</p>
-<p>· <b>大根堆</b>：L(i) ≥ L(2i) 且 L(i) ≥ L(2i+1)，其中 1 ≤ i ≤ ⌊n/2⌋<br>· <b>小根堆</b>：L(i) ≤ L(2i) 且 L(i) ≤ L(2i+1)，其中 1 ≤ i ≤ ⌊n/2⌋</p>
-<p>只约束到 ⌊n/2⌋，因为这正是最后一个非叶子节点——之后的都是叶子，没有子节点可比。</p>
-<div class="info">堆<b>不关心</b>左右孩子之间谁大谁小，只管父子关系。这和二叉搜索树（左 &lt; 根 &lt; 右）完全不同。</div>
+<p>先看一个具体例子。</p>
 
 <svg width="100%" viewBox="0 0 700 200">
 <text x="175" y="20" text-anchor="middle" font-size="13" font-weight="500" fill="var(--gn)" font-family="var(--sans)">小顶堆（父 ≤ 子）</text>
@@ -142,11 +138,23 @@ hr{border:none;border-top:1px solid var(--bd);margin:28px 0}
 <circle cx="500" cy="178" r="18" fill="var(--bg2)" stroke="var(--bd2)" stroke-width=".5"/>
 <text x="500" y="178" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--tx)" font-family="var(--sans)">4</text>
 </svg>
-<p>注意看：小顶堆里 3 在 2 的左边（3 &gt; 2），堆<b>不管</b>兄弟大小关系。</p>
+
+<p>左边这棵树：根 1，两个孩子分别是 3 和 2；2 的两个孩子是 7 和 4。逐层检查父子关系：1 ≤ 3，1 ≤ 2，2 ≤ 7，2 ≤ 4——每一层都满足<b>父 ≤ 子</b>。这就是一个合法的<b>小顶堆</b>。右边是对称的<b>大根堆</b>（父 ≥ 子）。</p>
+<p>把这个例子里的规律抽象一下，堆要同时满足两个条件：</p>
+<p><b>形状条件</b>：必须是<b>完全二叉树</b>——除了最后一层，每层都填满；最后一层从左到右连续填，不能有空洞。</p>
+<p><b>值条件</b>（二选一）：大根堆（父 ≥ 子）或小根堆（父 ≤ 子）。</p>
+
+<h3>形式化定义（PDF / 王道）</h3>
+<p>若 n 个关键字序列 L[1…n]（下标从 1 起）满足以下某一条，则称为堆：</p>
+<p>· <b>大根堆</b>：L(i) ≥ L(2i) 且 L(i) ≥ L(2i+1)，其中 1 ≤ i ≤ ⌊n/2⌋<br>· <b>小根堆</b>：L(i) ≤ L(2i) 且 L(i) ≤ L(2i+1)，其中 1 ≤ i ≤ ⌊n/2⌋</p>
+<p>只约束到 ⌊n/2⌋，因为这正是最后一个非叶子节点——之后的都是叶子，没有子节点可比。</p>
+<div class="info">堆<b>不关心</b>左右孩子之间谁大谁小，只管父子关系。这和二叉搜索树（左 &lt; 根 &lt; 右）完全不同——注意看：小顶堆里 3 排在 2 的左边（3 &gt; 2），堆不管兄弟大小关系。</div>
+
+<p>现在我们知道堆长什么样——但普通二叉树通常靠左右指针挂在内存里，堆有没有更省的办法？</p>
 
 <!-- ===== 2 ===== -->
 <h2 id="s2">2. 数组存储方式</h2>
-<p>堆不用链式结构，直接用<b>数组</b>按层序存储。父子关系靠下标算：</p>
+<p>确实有。完全二叉树有个特权：每层从左到右填满、没有空洞，所以按层序把节点拍平进数组后，谁是谁的孩子光看下标就能算出来，一个指针都不用存。</p>
 <svg width="100%" viewBox="0 0 700 350">
 <circle cx="350" cy="50" r="24" fill="var(--tlb)" stroke="var(--tl)" stroke-width="1"/>
 <text x="350" y="50" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="var(--tl)" font-family="var(--sans)">1</text>
@@ -182,26 +190,75 @@ hr{border:none;border-top:1px solid var(--bd);margin:28px 0}
 <text x="490" y="308" font-size="12" fill="var(--tx2)" font-family="var(--mono)">右孩子 = 2i + 1</text>
 <text x="490" y="326" font-size="12" fill="var(--tx2)" font-family="var(--mono)">父节点 = ⌊i/2⌋</text>
 </svg>
+<p>规则就是：左孩子 = 2i，右孩子 = 2i + 1，父节点 = ⌊i/2⌋（下标从 1 起）——这棵树按层序拍平后就是上图右下角那一排数组格子。</p>
 <div class="info">堆必须是<b>完全二叉树</b>——中间有空洞的话，数组里就得留空位，下标公式对不上。</div>
 <div class="warn"><b>注意下标起点</b>：王道/课本从 <b>1</b> 开始（左孩子 = 2i，父 = i/2）；LeetCode 从 <b>0</b> 开始（左孩子 = 2i+1，父 = (i−1)/2）。本质一样，只差偏移。</div>
+<p>下标关系解决了"父子是谁"，但没解决"数组乱了怎么办"——插入或删除一个元素后，某个位置可能瞬间不满足父子的大小关系，谁来把它修好？</p>
 
 <!-- ===== 3 ===== -->
 <h2 id="s3">3. 上浮与下沉</h2>
-<p>堆的所有操作都建立在这两个"原子动作"上（以小顶堆为例）：</p>
+<p>答案是两个方向相反的"原子动作"，堆的所有操作最终都靠它们兜底（以小顶堆为例）。</p>
 <h3>上浮（sift up）</h3>
-<p>某节点比父节点<b>小</b>，不断和父交换往上走，直到父更小或到达根。</p>
+<p>某节点比父节点<b>小</b>，就和父节点交换；交换后再看新的父节点，直到父更小或到达根为止。</p>
+<svg width="100%" viewBox="0 0 700 200">
+<text x="140" y="18" text-anchor="middle" font-size="12" fill="var(--tx2)" font-family="var(--sans)">上浮前</text>
+<line x1="140" y1="78" x2="90" y2="116" stroke="var(--bd2)" stroke-width="0.5"/>
+<line x1="140" y1="78" x2="190" y2="116" stroke="var(--bd2)" stroke-width="0.5"/>
+<circle cx="140" cy="56" r="22" fill="var(--bg2)" stroke="var(--bd2)" stroke-width="1"/>
+<text x="140" y="56" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="var(--tx)" font-family="var(--sans)">9</text>
+<circle cx="90" cy="136" r="20" fill="var(--rdb)" stroke="var(--rd)" stroke-width="1"/>
+<text x="90" y="136" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="500" fill="var(--rd)" font-family="var(--sans)">3</text>
+<circle cx="190" cy="136" r="20" fill="var(--gyb)" stroke="var(--gy)" stroke-width="0.5"/>
+<text x="190" y="136" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--tx)" font-family="var(--sans)">15</text>
+<text x="330" y="65" text-anchor="middle" font-size="22" fill="var(--tx3)" font-family="var(--sans)">→</text>
+<text x="540" y="18" text-anchor="middle" font-size="12" fill="var(--tx2)" font-family="var(--sans)">上浮后</text>
+<line x1="540" y1="78" x2="490" y2="116" stroke="var(--bd2)" stroke-width="0.5"/>
+<line x1="540" y1="78" x2="590" y2="116" stroke="var(--bd2)" stroke-width="0.5"/>
+<circle cx="540" cy="56" r="22" fill="var(--gnb)" stroke="var(--gn)" stroke-width="1"/>
+<text x="540" y="56" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="var(--gn)" font-family="var(--sans)">3</text>
+<circle cx="490" cy="136" r="20" fill="var(--bg2)" stroke="var(--bd2)" stroke-width="0.5"/>
+<text x="490" y="136" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--tx)" font-family="var(--sans)">9</text>
+<circle cx="590" cy="136" r="20" fill="var(--gyb)" stroke="var(--gy)" stroke-width="0.5"/>
+<text x="590" y="136" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--tx)" font-family="var(--sans)">15</text>
+</svg>
+<p>子节点 3 比父节点 9 小，违反小顶堆；交换后 3 成为新的父节点。如果它比"新父"还小，就继续往上比——一路比到根，或者比某一层的父节点大为止。</p>
+
 <h3>下沉（sift down）</h3>
-<p>某节点比子节点<b>大</b>，不断和<b>较小的子</b>交换往下走，直到比两个子都小或到达叶子。</p>
+<p>某节点比子节点<b>大</b>，就和<b>较小的子节点</b>交换，直到比两个子都小或到达叶子为止。</p>
+<svg width="100%" viewBox="0 0 700 200">
+<text x="140" y="18" text-anchor="middle" font-size="12" fill="var(--tx2)" font-family="var(--sans)">下沉前</text>
+<line x1="140" y1="78" x2="90" y2="116" stroke="var(--bd2)" stroke-width="0.5"/>
+<line x1="140" y1="78" x2="190" y2="116" stroke="var(--bd2)" stroke-width="0.5"/>
+<circle cx="140" cy="56" r="22" fill="var(--rdb)" stroke="var(--rd)" stroke-width="1"/>
+<text x="140" y="56" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="var(--rd)" font-family="var(--sans)">30</text>
+<circle cx="90" cy="136" r="20" fill="var(--blb)" stroke="var(--bl)" stroke-width="1"/>
+<text x="90" y="136" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="500" fill="var(--bl)" font-family="var(--sans)">8</text>
+<circle cx="190" cy="136" r="20" fill="var(--bg2)" stroke="var(--bd2)" stroke-width="0.5"/>
+<text x="190" y="136" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--tx)" font-family="var(--sans)">20</text>
+<text x="330" y="65" text-anchor="middle" font-size="22" fill="var(--tx3)" font-family="var(--sans)">→</text>
+<text x="540" y="18" text-anchor="middle" font-size="12" fill="var(--tx2)" font-family="var(--sans)">下沉后</text>
+<line x1="540" y1="78" x2="490" y2="116" stroke="var(--bd2)" stroke-width="0.5"/>
+<line x1="540" y1="78" x2="590" y2="116" stroke="var(--bd2)" stroke-width="0.5"/>
+<circle cx="540" cy="56" r="22" fill="var(--gnb)" stroke="var(--gn)" stroke-width="1"/>
+<text x="540" y="56" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="var(--gn)" font-family="var(--sans)">8</text>
+<circle cx="490" cy="136" r="20" fill="var(--bg2)" stroke="var(--bd2)" stroke-width="0.5"/>
+<text x="490" y="136" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--tx)" font-family="var(--sans)">30</text>
+<circle cx="590" cy="136" r="20" fill="var(--bg2)" stroke="var(--bd2)" stroke-width="0.5"/>
+<text x="590" y="136" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--tx)" font-family="var(--sans)">20</text>
+</svg>
+<p>根 30 比两个孩子都大，违反小顶堆；8 是两个孩子里更小的一个，8 上位后，30 沉到原来的位置，继续跟它新的孩子比。</p>
 <div class="info"><b>为什么和"较小的子"交换？</b>如果和较大的子交换，那个子到了父的位置后，可能比另一个子还大，堆性质还是不满足。</div>
-<p>两个操作都沿树的高度走，复杂度 <b>O(log n)</b>。</p>
+<p>两个操作都沿树的高度走，复杂度都是 <b>O(log n)</b>——不需要碰树上其他任何节点。接下来看它们怎么撑起 push 和 pop。</p>
 
 <!-- ===== 4 ===== -->
 <h2 id="s4">4. Push 与 Pop</h2>
+<p>有了上浮和下沉，插入和取出元素就不用重新扫描整个堆——各自复用一个原子操作就够了：</p>
 <table>
 <tr><th>操作</th><th>步骤</th><th>原子操作</th><th>复杂度</th></tr>
 <tr><td><b>Push</b></td><td>新元素放到数组末尾，然后上浮</td><td>上浮</td><td>O(log n)</td></tr>
 <tr><td><b>Pop</b></td><td>取走根，末尾搬到根，数组缩短 1，然后下沉</td><td>下沉</td><td>O(log n)</td></tr>
 </table>
+<p>为什么 push 用上浮、pop 用下沉？push 把新元素放到数组末尾（完全二叉树的下一个空位），它只可能比自己的祖先小，只会往上跑；pop 把堆底元素搬到根，它只可能比自己的子孙大，只会往下跑——插入点和删除点的位置，决定了修复的方向。</p>
 <div class="w">
 <div class="tabs" id="pp-tabs"></div>
 <svg id="pp-svg" width="100%" viewBox="0 0 700 280"></svg>
@@ -210,11 +267,12 @@ hr{border:none;border-top:1px solid var(--bd);margin:28px 0}
 <div class="ctrl"><button class="btn" id="pp-pb" onclick="ppGo(-1)">上一步</button><div class="dots" id="pp-dots"></div><button class="btn" id="pp-nb" onclick="ppGo(1)">下一步</button></div>
 <div class="cap" id="pp-cap"></div>
 </div>
+<p>push 和 pop 处理的都是"数组的一端"（末尾或堆顶）。如果要删的是中间某个位置呢？</p>
 
 <!-- ===== 4.5 ===== -->
 <h2 id="s4b">4.5 删除任意元素</h2>
-<p>Pop 只删根节点。但堆也支持<b>删除任意位置</b>的元素（PDF 例题）：</p>
-<p><b>步骤</b>：用<b>堆底元素</b>（数组最后一个）替换被删除的位置，数组缩短 1，然后对该位置做调整——可能需要<b>下沉</b>（替换值比子大），也可能需要<b>上浮</b>（替换值比父小）。</p>
+<p>Pop 只删根节点。但堆也支持<b>删除任意位置</b>的元素（PDF 例题）：直接把目标位置抠掉行不行？不行——那会在数组中间留一个洞，后面所有节点的下标关系全乱了，谁是谁的父母都算不出来。所以还是要借助<b>堆底元素</b>补位，再重新调整。</p>
+<p><b>步骤</b>：用堆底元素（数组最后一个）替换被删除的位置，数组缩短 1，然后对该位置做调整——可能需要<b>下沉</b>（替换值比子大），也可能需要<b>上浮</b>（替换值比父小），具体看它和新邻居的大小关系。</p>
 
 <h3>PDF 例题：删除元素 13</h3>
 <p>小顶堆 <code>[09, 13, 65, 17, 45, 78, 87, 53, 32, 46]</code>，删除下标 2 处的 <b>13</b>。</p>
@@ -228,11 +286,12 @@ hr{border:none;border-top:1px solid var(--bd);margin:28px 0}
 </div>
 
 <div class="info"><b>和 Pop 的关系</b>：Pop 其实就是"删除下标 1（根）"的特殊情况。删除任意位置时，替换后的元素可能需要上浮也可能需要下沉，而 Pop 中替换后一定是下沉（因为堆底元素放到根，不可能比根的父节点更小——根没有父节点）。</div>
+<p>至此，上浮、下沉、push、pop、删除都过了一遍——它们都是同一套机制的不同应用。剩下一个更大的问题：如果起点根本不是堆，而是一堆随机数，要怎么一次性"挤"成堆？</p>
 
 <!-- ===== 5 ===== -->
 <h2 id="s5">5. 建堆（heapify）</h2>
-<p>给一个<b>无序数组</b>，把它变成合法的堆。</p>
-<p><b>思路</b>：叶子节点没有子节点，"父 ≤ 子"的约束对它根本不存在，天然满足堆性质。所以只需要从<b>最后一个非叶子节点</b>开始，往前逐个做<b>下沉</b>。</p>
+<p>给一个<b>无序数组</b>，把它变成合法的堆。最直接的想法是：把每个元素当成"新数据"逐个 push 一遍——n 次 push，每次 O(log n)，总共 O(n log n)。这和"重新排序"没有本质区别，堆真正的优势没发挥出来。有没有更快的办法？</p>
+<p><b>思路</b>：叶子节点没有子节点，"父 ≤ 子"（或 ≥）的约束对它根本不存在，天然满足堆性质。所以只需要从<b>最后一个非叶子节点</b>开始，往前逐个做<b>下沉</b>——不用碰叶子，也不用像 push 那样从头开始。</p>
 
 <h3>为什么最后一个非叶子节点是 <code>n/2 - 1</code>（下标从 0 起）？</h3>
 <p>最后一个非叶子节点，就是<b>数组最后一个元素的父节点</b>——因为完全二叉树从左到右连续填，最后一个元素是"最靠右下"的节点，它的父节点之后的所有节点都不可能再有孩子。</p>
@@ -241,9 +300,25 @@ hr{border:none;border-top:1px solid var(--bd);margin:28px 0}
 <p>· 左孩子 <code>i = 2p+1</code>：<code>⌊(2p+1-1)/2⌋ = p</code><br>· 右孩子 <code>i = 2p+2</code>：<code>⌊(2p+2-1)/2⌋ = ⌊p + 1/2⌋ = p</code>（整数向下取整）</p>
 <p>而 <code>⌊(n-2)/2⌋</code> 在 C 的整数除法下等价于 <code>n/2 - 1</code>（可分 n 为奇偶验证）。</p>
 <div class="info"><b>下标从 1 起的版本更简洁</b>：最后一个元素下标为 n，父节点直接 <code>n/2</code>（整数除法）。这也是很多课本选择从 1 开始的原因——公式更干净。</div>
+<div class="good"><b>时间复杂度 O(n)</b>，不是 O(n log n)。大部分节点在底层，下沉路径短——这才是建堆比"逐个 push"快的根本原因。</div>
 
-<div class="good"><b>时间复杂度 O(n)</b>，不是 O(n log n)。大部分节点在底层，下沉路径短。</div>
 <div class="w">
+<div class="albl">代码视角（核心片段，联动下方每一步；完整版见下方）：</div>
+<div class="code-panel" id="bh-code">
+<div class="cl">void HeadAdjust(int A[], int k, int len) {</div>
+<div class="cl">    A[0] = A[k];</div>
+<div class="cl">    for (int i = 2*k; i &lt;= len; i *= 2) {</div>
+<div class="cl">        if (i &lt; len &amp;&amp; A[i] &lt; A[i+1]) i++;</div>
+<div class="cl">        if (A[0] &gt;= A[i]) break;</div>
+<div class="cl">        else { A[k] = A[i]; k = i; }</div>
+<div class="cl">    }</div>
+<div class="cl">    A[k] = A[0];</div>
+<div class="cl">}</div>
+<div class="cl">void BuildMaxHeap(int A[], int len) {</div>
+<div class="cl">    for (int i = len/2; i &gt; 0; i--)</div>
+<div class="cl">        HeadAdjust(A, i, len);</div>
+<div class="cl">}</div>
+</div>
 <svg id="bh-svg" width="100%" viewBox="0 0 700 260"></svg>
 <div class="albl">数组视角：</div>
 <div class="aw"><div class="ar" id="bh-arr"></div></div>
@@ -251,8 +326,8 @@ hr{border:none;border-top:1px solid var(--bd);margin:28px 0}
 <div class="cap" id="bh-cap"></div>
 </div>
 
-<h3>代码（PDF / 王道，下标从 1 开始）</h3>
-<div class="warn"><b>注意</b>：以下代码下标从 <b>1</b> 开始，A[0] 用作临时存储。左孩子 = 2i，右孩子 = 2i+1，父 = i/2。</div>
+<h3>代码(PDF / 王道，下标从 1 开始)</h3>
+<div class="warn"><b>注意</b>：以下代码下标从 <b>1</b> 开始，A[0] 用作临时存储。左孩子 = 2i，右孩子 = 2i+1，父 = i/2。这里建的是<b>大根堆</b>——和前面 push/pop 的小顶堆例子方向相反，原理完全对称（下沉挑较大的子而不是较小的子）。</div>
 <pre>// 将以 k 为根的子树调整为大根堆（下沉操作）
 void HeadAdjust(int A[], int k, int len) {
     A[0] = A[k];                          // A[0]暂存子树的根结点
@@ -270,9 +345,11 @@ void HeadAdjust(int A[], int k, int len) {
 
 // 建立大根堆
 void BuildMaxHeap(int A[], int len) {
-    for (int i = len/2; i &gt; 0; i--)       // 从后往前调整所有非终端结点
+    for (int i = len/2; i > 0; i--)       // 从后往前调整所有非终端结点
         HeadAdjust(A, i, len);
 }</pre>
+<p>建堆结束后，数组变成了合法的大根堆 <code>[7, 5, 3, 1, 4, 2]</code>。如果不断把堆顶换到堆尾锁住、再对剩下的部分重新下沉，会发生什么？——那正是下一节的堆排序，而且它就从这个结果接着往下讲。</p>
+
 <h2 id="s6">6. 堆排序</h2>
 <p>堆排序 = <b>建堆</b> + <b>反复"类 pop"</b>。和 pop 的唯一区别：取出的元素不是返回给调用者，而是<b>交换到数组末尾锁住</b>。</p>
 <table>
@@ -282,6 +359,16 @@ void BuildMaxHeap(int A[], int len) {
 </table>
 <div class="warn"><b>升序排列用大根堆</b>：每趟把最大值换到末尾锁住。</div>
 <div class="w">
+<div class="albl">代码视角（核心片段，联动下方每一步；完整版见下方）：</div>
+<div class="code-panel" id="hs-code">
+<div class="cl">void HeapSort(int A[], int len) {</div>
+<div class="cl">    BuildMaxHeap(A, len);</div>
+<div class="cl">    for (int i = len; i &gt; 1; i--) {</div>
+<div class="cl">        swap(A[i], A[1]);</div>
+<div class="cl">        HeadAdjust(A, 1, i-1);</div>
+<div class="cl">    }</div>
+<div class="cl">}</div>
+</div>
 <svg id="hs-svg" width="100%" viewBox="0 0 700 260"></svg>
 <div style="font-size:11px;color:var(--tx3);margin-bottom:12px">数组视角（<span style="color:var(--gn)">■</span> 已排好锁定）：</div>
 <div class="aw"><div class="ar" id="hs-arr"></div></div>
@@ -289,7 +376,7 @@ void BuildMaxHeap(int A[], int len) {
 <div class="cap" id="hs-cap"></div>
 </div>
 
-<h3>代码（PDF / 王道，下标从 1 开始）</h3>
+<h3>代码(PDF / 王道，下标从 1 开始)</h3>
 <div class="warn">同样下标从 <b>1</b> 开始，复用上面的 <code>HeadAdjust</code> 和 <code>BuildMaxHeap</code>。</div>
 <pre>// 堆排序的完整逻辑
 void HeapSort(int A[], int len) {
@@ -313,9 +400,11 @@ void HeapSort(int A[], int len) {
 <h3>为什么不稳定？</h3>
 <p>PDF 反例：初始序列 <code>[1, 2, 2]</code>（两个 2 分别记为 2a 和 2b）。</p>
 <p>建大根堆后变为 <code>[2a, 1, 2b]</code>。第一趟堆排序：堆顶 2a 和末尾 2b 交换 → <code>[2b, 1, 2a]</code>。最终排好后 2b 排在 2a 前面——两个相等元素的<b>相对顺序被打乱</b>了。</p>
+<p>至此，堆的核心机制——上浮、下沉，以及在它们之上搭建的 push/pop/建堆/排序——都过了一遍。最后串起来看全景。</p>
 
 <!-- ===== 7 ===== -->
 <h2 id="s7">7. 总结：全景图</h2>
+<p>回到开头的问题：反复要拿最值时，堆比"每次重排"和"插入即排序"都更划算——用 O(log n) 的插入/删除，换 O(1) 的查最值。</p>
 <p><b>底层工具</b>：上浮、下沉。</p>
 <p><b>基于它们构建的操作</b>：Push = 放末尾 + 上浮；Pop = 取根 + 末尾填根 + 下沉；建堆 = 从最后一个非叶子节点往前逐个下沉。</p>
 <table>
@@ -333,29 +422,30 @@ void HeapSort(int A[], int len) {
 function treePos(n){var pos=[];if(!n)return pos;for(var i=0;i<n;i++){var lv=Math.floor(Math.log2(i+1)),idx=i-(Math.pow(2,lv)-1),cnt=Math.pow(2,lv),H=Math.min(60,220/Math.ceil(Math.log2(n+1))),span=600,gap=span/cnt;pos.push({x:50+gap*(idx+.5),y:40+lv*H})}return pos}
 function mkDots(el,t,c){el.innerHTML='';for(var i=0;i<t;i++){var d=document.createElement('div');d.className='dot'+(i===c?' on':'');el.appendChild(d)}}
 function D(i){return i+1}
+function hlLines(id,line){var ls=document.getElementById(id).children;for(var i=0;i<ls.length;i++) ls[i].classList.toggle('on',i===line)}
 
 /* === Push/Pop === */
 var pushS=[
-{vals:[9,17,65,32,45,78,87,53],hl:[],newIdx:-1,swapPair:null,phase:"init",cap:"<b>初始</b>：小顶堆 <code>[09, 17, 65, 32, 45, 78, 87, 53]</code>（PDF 例题）。现在 <b>push(13)</b>。"},
-{vals:[9,17,65,32,45,78,87,53,13],hl:[],newIdx:8,swapPair:null,phase:"insert",cap:"<b>放到末尾</b>。新元素 <b>13</b> 放到下标 9。"},
-{vals:[9,17,65,32,45,78,87,53,13],hl:[],newIdx:8,swapPair:[8,3],phase:"cmp1",cap:"<b>上浮</b>：父 = ⌊9/2⌋ = 下标 4（值 32）。13 &lt; 32，交换。"},
-{vals:[9,17,65,13,45,78,87,53,32],hl:[],newIdx:3,swapPair:null,phase:"swap1",cap:"<b>交换完成</b>。13 上浮到下标 4。继续：父 = ⌊4/2⌋ = 下标 2（值 17）。"},
+{vals:[9,17,65,32,45,78,87,53],hl:[],newIdx:-1,swapPair:null,phase:"init",cap:"<b>初始</b>：小顶堆 <code>[09, 17, 65, 32, 45, 78, 87, 53]</code>（PDF 例题）。现在 <b>push(13)</b>——插入之后数组还是完全二叉树吗？"},
+{vals:[9,17,65,32,45,78,87,53,13],hl:[],newIdx:8,swapPair:null,phase:"insert",cap:"<b>放到末尾</b>：新元素 13 放到下标 9——数组要保持完全二叉树的形状，末尾正是当前唯一的空位。它现在比父节点小吗？"},
+{vals:[9,17,65,32,45,78,87,53,13],hl:[],newIdx:8,swapPair:[8,3],phase:"cmp1",cap:"父 = ⌊9/2⌋ = 下标 4（值 32）。13 &lt; 32，比父小，违反小顶堆，交换。"},
+{vals:[9,17,65,13,45,78,87,53,32],hl:[],newIdx:3,swapPair:null,phase:"swap1",cap:"<b>交换完成</b>。13 上浮到下标 4。它还比新的父节点小吗？父 = ⌊4/2⌋ = 下标 2（值 17）。"},
 {vals:[9,17,65,13,45,78,87,53,32],hl:[],newIdx:3,swapPair:[3,1],phase:"cmp2",cap:"13 &lt; 17，继续交换。"},
-{vals:[9,13,65,17,45,78,87,53,32],hl:[],newIdx:1,swapPair:null,phase:"swap2",cap:"<b>交换完成</b>。13 上浮到下标 2。继续：父 = ⌊2/2⌋ = 下标 1（值 09）。"},
-{vals:[9,13,65,17,45,78,87,53,32],hl:[0,1],newIdx:1,swapPair:null,phase:"done",cap:"13 &gt; 09，父更小，停止。<b>push 完成</b>：<code>[09, 13, 65, 17, 45, 78, 87, 53, 32]</code>。<br>13 从第 4 层上浮到第 2 层，经过 2 次交换。"}
+{vals:[9,13,65,17,45,78,87,53,32],hl:[],newIdx:1,swapPair:null,phase:"swap2",cap:"<b>交换完成</b>。13 上浮到下标 2。父 = ⌊2/2⌋ = 下标 1（值 09）。还要继续往上吗？"},
+{vals:[9,13,65,17,45,78,87,53,32],hl:[0,1],newIdx:1,swapPair:null,phase:"done",cap:"13 &gt; 09，这次父更小，上浮停止。<b>push 完成</b>：<code>[09, 13, 65, 17, 45, 78, 87, 53, 32]</code>。<br>13 从第 4 层一路上浮到第 2 层，只用了 2 次交换——不是重新排序整个数组。"}
 ];
 var popS=[
-{vals:[9,13,65,17,45,78,87,53,32,46],hl:[],popIdx:-1,swapPair:null,lastIdx:-1,phase:"init",cap:"<b>初始</b>：小顶堆 <code>[09, 13, 65, 17, 45, 78, 87, 53, 32, 46]</code>（PDF 例题，10 个元素）。现在 <b>pop()</b>。"},
-{vals:[9,13,65,17,45,78,87,53,32,46],hl:[],popIdx:0,swapPair:null,lastIdx:-1,phase:"take",cap:"<b>记录堆顶</b> A[1] = 09（最小值）。"},
-{vals:[46,13,65,17,45,78,87,53,32,9],hl:[],popIdx:-1,swapPair:null,lastIdx:9,phase:"move",cap:"<b>末尾填根</b>。A[10] = 46 移到 A[1] 的位置。"},
-{vals:[46,13,65,17,45,78,87,53,32],hl:[],popIdx:-1,swapPair:null,lastIdx:-1,phase:"shrink",cap:"数组缩短为 9 个。根 46 比子大，需要<b>下沉</b>。"},
-{vals:[46,13,65,17,45,78,87,53,32],hl:[],popIdx:-1,swapPair:[0,2,1],lastIdx:-1,phase:"cmp1",cap:"<b>下沉</b>：子 13（下标 2）和 65（下标 3）。较小的 <b>13</b>。46 &gt; 13，交换。"},
-{vals:[13,46,65,17,45,78,87,53,32],hl:[],popIdx:-1,swapPair:null,lastIdx:-1,phase:"swap1",cap:"<b>交换完成</b>。46 下沉到下标 2。继续比较子节点。"},
+{vals:[9,13,65,17,45,78,87,53,32,46],hl:[],popIdx:-1,swapPair:null,lastIdx:-1,phase:"init",cap:"<b>初始</b>：小顶堆 <code>[09, 13, 65, 17, 45, 78, 87, 53, 32, 46]</code>（PDF 例题，10 个元素）。现在 <b>pop()</b>——要拿走堆顶，数组中间不能留洞，怎么办？"},
+{vals:[9,13,65,17,45,78,87,53,32,46],hl:[],popIdx:0,swapPair:null,lastIdx:-1,phase:"take",cap:"<b>记录堆顶</b> A[1] = 09（最小值）。直接删掉这个位置会留一个洞，完全二叉树不允许有洞。"},
+{vals:[46,13,65,17,45,78,87,53,32,9],hl:[],popIdx:-1,swapPair:null,lastIdx:9,phase:"move",cap:"<b>末尾填根</b>：把末尾元素 46 搬到根的位置，数组仍然连续——但 46 大概率比它的新孩子都大，堆性质被破坏了。"},
+{vals:[46,13,65,17,45,78,87,53,32],hl:[],popIdx:-1,swapPair:null,lastIdx:-1,phase:"shrink",cap:"数组缩短为 9 个。根 46 比子大，会怎么处理？"},
+{vals:[46,13,65,17,45,78,87,53,32],hl:[],popIdx:-1,swapPair:[0,2,1],lastIdx:-1,phase:"cmp1",cap:"<b>下沉</b>：比较两个孩子——13（下标 2）和 65（下标 3），较小的是 <b>13</b>。46 &gt; 13，交换。"},
+{vals:[13,46,65,17,45,78,87,53,32],hl:[],popIdx:-1,swapPair:null,lastIdx:-1,phase:"swap1",cap:"<b>交换完成</b>。46 下沉到下标 2。继续比较它新的子节点。"},
 {vals:[13,46,65,17,45,78,87,53,32],hl:[],popIdx:-1,swapPair:[1,4,3],lastIdx:-1,phase:"cmp2",cap:"子 17（下标 4）和 45（下标 5）。较小的 <b>17</b>。46 &gt; 17，交换。"},
 {vals:[13,17,65,46,45,78,87,53,32],hl:[],popIdx:-1,swapPair:null,lastIdx:-1,phase:"swap2",cap:"<b>交换完成</b>。46 下沉到下标 4。继续比较子节点。"},
 {vals:[13,17,65,46,45,78,87,53,32],hl:[],popIdx:-1,swapPair:[3,7,8],lastIdx:-1,phase:"cmp3",cap:"子 53（下标 8）和 32（下标 9）。较小的 <b>32</b>。46 &gt; 32，交换。"},
 {vals:[13,17,65,32,45,78,87,53,46],hl:[],popIdx:-1,swapPair:null,lastIdx:-1,phase:"swap3",cap:"<b>交换完成</b>。46 下沉到下标 9，已是叶子，停止。"},
-{vals:[13,17,65,32,45,78,87,53,46],hl:[8],popIdx:-1,swapPair:null,lastIdx:-1,phase:"done",cap:"<b>pop 完成！</b>返回 <b>09</b>，剩余堆：<code>[13, 17, 65, 32, 45, 78, 87, 53, 46]</code>。<br>46 从根一路下沉到叶子，经过 3 次交换——O(log n)。"}
+{vals:[13,17,65,32,45,78,87,53,46],hl:[8],popIdx:-1,swapPair:null,lastIdx:-1,phase:"done",cap:"<b>pop 完成！</b>返回 <b>09</b>，剩余堆：<code>[13, 17, 65, 32, 45, 78, 87, 53, 46]</code>。<br>46 从根一路下沉到叶子，经过 3 次交换——O(log n)，不用重新扫描整个数组找新的最小值。"}
 ];
 var ppD=[{label:"Push（插入 + 上浮）",steps:pushS},{label:"Pop（取最小 + 下沉）",steps:popS}],ppDi=0,ppSi=0;
 function ppNC(i,s,d){if(d===0){if(s.swapPair&&s.swapPair.includes(i))return{f:'var(--orb)',s:'var(--or)',t:'var(--or)'};if(i===s.newIdx)return{f:'var(--gnb)',s:'var(--gn)',t:'var(--gn)'};if(s.hl&&s.hl.includes(i))return{f:'var(--blb)',s:'var(--bl)',t:'var(--bl)'}}else{if(i===s.popIdx)return{f:'var(--rdb)',s:'var(--rd)',t:'var(--rd)'};if(i===s.lastIdx)return{f:'var(--gyb)',s:'var(--gy)',t:'var(--gy)'};if(s.swapPair&&s.swapPair[0]===i)return{f:'var(--orb)',s:'var(--or)',t:'var(--or)'};if(s.swapPair&&s.swapPair.length===3&&s.swapPair[2]===i)return{f:'var(--gnb)',s:'var(--gn)',t:'var(--gn)'};if(s.swapPair&&s.swapPair.length===3&&s.swapPair[1]===i)return{f:'var(--blb)',s:'var(--bl)',t:'var(--bl)'};if(s.hl&&s.hl.includes(i))return{f:'var(--gnb)',s:'var(--gn)',t:'var(--gn)'}}return{f:'var(--bg2)',s:'var(--bd2)',t:'var(--tx)'}}
@@ -374,16 +464,18 @@ mkDots(document.getElementById('pp-dots'),dm.steps.length,ppSi);document.getElem
 function ppGo(d){var n=ppSi+d;if(n>=0&&n<ppD[ppDi].steps.length){ppSi=n;ppR()}}
 ppR();
 
-/* === 建堆 === */
+/* === 建堆（HeadAdjust 沿最大子下沉 → 建大根堆，真实执行序列，line 对应 bh-code 第几行） === */
 var bhS=[
-{vals:[4,7,3,1,5,2],focus:-1,swap:null,done:[],cap:"<b>初始</b>：无序 <code>[4, 7, 3, 1, 5, 2]</code>（6 个元素）。最后一个非叶子 = ⌊n/2⌋ = 下标 3（值 3）。从它开始往前。"},
-{vals:[4,7,3,1,5,2],focus:2,swap:null,done:[],cap:"<b>下标 3</b>（值 3）。子：下标 6（值 2）。2 &lt; 3，交换。"},
-{vals:[4,7,2,1,5,3],focus:2,swap:[2,5],done:[],cap:"<b>交换</b>：3 ↔ 2。继续往前处理下标 2。"},
-{vals:[4,7,2,1,5,3],focus:1,swap:null,done:[2],cap:"<b>下标 2</b>（值 7）。子：1（下标 4）和 5（下标 5）。较小的 1。7 &gt; 1，交换。"},
-{vals:[4,1,2,7,5,3],focus:1,swap:[1,3],done:[2],cap:"<b>交换</b>：7 ↔ 1。7 到叶子，停。继续下标 1。"},
-{vals:[4,1,2,7,5,3],focus:0,swap:null,done:[1,2],cap:"<b>下标 1</b>（值 4，根）。子：1（下标 2）和 2（下标 3）。较小的 1。4 &gt; 1，交换。"},
-{vals:[1,4,2,7,5,3],focus:0,swap:[0,1],done:[2],cap:"<b>交换</b>：4 ↔ 1。4 到下标 2，子 7 和 5 都更大，停。"},
-{vals:[1,4,2,7,5,3],focus:-1,swap:null,done:[0,1,2,3,4,5],cap:"<b>建堆完成！</b><code>[1, 4, 2, 7, 5, 3]</code>。O(n)。"}
+{vals:[4,7,3,1,5,2],focus:-1,swap:null,done:[],line:10,cap:"<b>初始</b>：无序数组 <code>[4, 7, 3, 1, 5, 2]</code>（6 个元素）。叶子节点没有孩子可比，天然满足堆性质；只需要处理非叶子节点——从最后一个非叶子（下标 3，值 3）开始往前，对每个调用 HeadAdjust 下沉。"},
+{vals:[4,7,3,1,5,2],focus:2,swap:null,done:[],line:3,cap:"下标 3（值 3）。它只有一个孩子——下标 6（值 2），没有第二个可比，较大的子自然就是它。"},
+{vals:[4,7,3,1,5,2],focus:2,swap:null,done:[2],line:4,cap:"3 ≥ 2，父不小于子，HeadAdjust 在这里第一次检查就 break——不是每个非叶子都要交换，已经满足条件的直接跳过。"},
+{vals:[4,7,3,1,5,2],focus:1,swap:null,done:[2],line:3,cap:"下标 2（值 7）。两个孩子：下标 4（值 1）和下标 5（值 5）。较大的是 5（下标 5）。"},
+{vals:[4,7,3,1,5,2],focus:1,swap:null,done:[1,2],line:4,cap:"7 ≥ 5，同样直接满足，不用调整。两个子节点都跳过了——建堆不是每层都动。"},
+{vals:[4,7,3,1,5,2],focus:0,swap:null,done:[1,2],line:3,cap:"下标 1（根，值 4）。两个孩子：下标 2（值 7）和下标 3（值 3）。较大的是 7（下标 2）。4 &lt; 7，这次躲不过了——该怎么办？"},
+{vals:[4,7,3,1,5,2],focus:0,swap:[0,1],done:[2],line:5,cap:"4 &lt; 7，交换。7 顶替根节点，4 顺着较大的子往下走，落到下标 2——4 还没到最终位置，继续跟它新的孩子比。"},
+{vals:[7,4,3,1,5,2],focus:1,swap:null,done:[2],line:3,cap:"交换完成。4 现在在下标 2。它的孩子：下标 4（值 1）和下标 5（值 5）。较大的是 5（下标 5）。"},
+{vals:[7,4,3,1,5,2],focus:1,swap:[1,4],done:[2],line:5,cap:"4 &lt; 5，再交换。4 继续下沉到下标 4。"},
+{vals:[7,5,3,1,4,2],focus:-1,swap:null,done:[0,1,2,3,4,5],line:7,cap:"下标 4 是叶子（它的孩子下标已经超出数组范围），下沉到此为止，暂存的值落进最终位置。<b>建堆完成</b>：<code>[7, 5, 3, 1, 4, 2]</code>——这正是下一节堆排序的起点。"}
 ],bhC=0;
 function bhR(){var s=bhS[bhC],n=s.vals.length,pos=treePos(n),sg='';
 for(var i=0;i<n;i++){[2*i+1,2*i+2].forEach(function(ch){if(ch<n)sg+='<line x1="'+pos[i].x+'" y1="'+(pos[i].y+24)+'" x2="'+pos[ch].x+'" y2="'+(pos[ch].y-24)+'" stroke="var(--bd2)" stroke-width="0.5"/>'})}
@@ -393,15 +485,16 @@ var f,st,tf;if(iS){f='var(--orb)';st='var(--or)';tf='var(--or)'}else if(iF){f='v
 sg+='<circle cx="'+pos[i].x+'" cy="'+pos[i].y+'" r="24" fill="'+f+'" stroke="'+st+'" stroke-width="1.2"/><text x="'+pos[i].x+'" y="'+pos[i].y+'" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="'+tf+'" font-family="var(--sans)">'+s.vals[i]+'</text><text x="'+pos[i].x+'" y="'+(pos[i].y+34)+'" text-anchor="middle" font-size="10" fill="var(--tx3)" font-family="var(--mono)">['+D(i)+']</text>'}
 document.getElementById('bh-svg').innerHTML=sg;
 var ae=document.getElementById('bh-arr');ae.innerHTML='';for(var i=0;i<n;i++){var cl=document.createElement('div'),cls='ac',iS=s.swap&&(s.swap[0]===i||s.swap[1]===i),iF=i===s.focus,iD=s.done.indexOf(i)!==-1&&!iF&&!iS;if(iS)cls+=' sw';else if(iF)cls+=' hl';else if(iD||bhC===bhS.length-1)cls+=' ok';cl.className=cls;cl.innerHTML=s.vals[i]+'<span class="ci">'+D(i)+'</span>';ae.appendChild(cl)}
-document.getElementById('bh-cap').innerHTML=s.cap;document.getElementById('bh-pb').disabled=bhC===0;document.getElementById('bh-nb').disabled=bhC===bhS.length-1;mkDots(document.getElementById('bh-dots'),bhS.length,bhC)}
+document.getElementById('bh-cap').innerHTML=s.cap;document.getElementById('bh-pb').disabled=bhC===0;document.getElementById('bh-nb').disabled=bhC===bhS.length-1;mkDots(document.getElementById('bh-dots'),bhS.length,bhC);
+hlLines('bh-code',s.line)}
 function bhGo(d){var n=bhC+d;if(n>=0&&n<bhS.length){bhC=n;bhR()}}
 bhR();
 
 /* === 删除任意元素 === */
 var delS=[
-{vals:[9,13,65,17,45,78,87,53,32,46],focus:1,swap:null,dim:-1,cap:"<b>初始</b>：小顶堆 <code>[09, 13, 65, 17, 45, 78, 87, 53, 32, 46]</code>。<br>要删除下标 2 处的 <b>13</b>。"},
-{vals:[9,46,65,17,45,78,87,53,32,13],focus:1,swap:null,dim:9,cap:"<b>用堆底替换</b>：把最后一个元素 <b>46</b> 放到下标 2 的位置，数组缩短 1。"},
-{vals:[9,46,65,17,45,78,87,53,32],focus:1,swap:null,dim:-1,cap:"<b>调整</b>：46 在下标 2。先检查是否需要上浮：父 = 下标 1（值 9）。46 &gt; 9，不用上浮。<br>再检查下沉：子 17（下标 4）和 45（下标 5）。较小的 <b>17</b>。46 &gt; 17，交换。"},
+{vals:[9,13,65,17,45,78,87,53,32,46],focus:1,swap:null,dim:-1,cap:"<b>初始</b>：小顶堆 <code>[09, 13, 65, 17, 45, 78, 87, 53, 32, 46]</code>。<br>要删除下标 2 处的 <b>13</b>。直接把它抠掉行不行？不行——中间会留一个洞，后面所有下标的父子关系全乱了。"},
+{vals:[9,46,65,17,45,78,87,53,32,13],focus:1,swap:null,dim:9,cap:"<b>用堆底替换</b>：把最后一个元素 <b>46</b> 放到下标 2 的位置，数组缩短 1，洞被填上了。"},
+{vals:[9,46,65,17,45,78,87,53,32],focus:1,swap:null,dim:-1,cap:"<b>调整</b>：46 现在在下标 2，它该上浮还是下沉，取决于和新邻居的大小关系。先查上浮：父 = 下标 1（值 9）。46 &gt; 9，不用上浮。<br>再查下沉：子 17（下标 4）和 45（下标 5）。较小的 <b>17</b>。46 &gt; 17，交换。"},
 {vals:[9,46,65,17,45,78,87,53,32],focus:-1,swap:[1,3],dim:-1,cap:"<b>交换</b>：46 ↔ 17。"},
 {vals:[9,17,65,46,45,78,87,53,32],focus:3,swap:null,dim:-1,cap:"46 下沉到下标 4。继续：子 53（下标 8）和 32（下标 9）。较小的 <b>32</b>。46 &gt; 32，交换。"},
 {vals:[9,17,65,46,45,78,87,53,32],focus:-1,swap:[3,8],dim:-1,cap:"<b>交换</b>：46 ↔ 32。"},
@@ -419,24 +512,24 @@ document.getElementById('del-cap').innerHTML=s.cap;document.getElementById('del-
 function delGo(d){var n=delC+d;if(n>=0&&n<delS.length){delC=n;delR()}}
 delR();
 
-/* === 堆排序 === */
+/* === 堆排序（line 对应 hs-code 第几行：0=HeapSort签名,1=BuildMaxHeap调用,2=for循环,3=swap,4=HeadAdjust调用,5=循环右括号,6=函数右括号） === */
 var hsS=[
-{vals:[7,5,3,1,4,2],hn:6,swap:null,sift:-1,lk:[],cap:"<b>建堆完成</b>：大根堆 <code>[7, 5, 3, 1, 4, 2]</code>。根 A[1]=7 最大。"},
-{vals:[7,5,3,1,4,2],hn:6,swap:[0,5],sift:-1,lk:[],cap:"<b>第1趟</b>：堆顶 A[1]=7 和末尾 A[6]=2 交换。"},
-{vals:[2,5,3,1,4,7],hn:5,swap:[0,1],sift:-1,lk:[5],cap:"7 锁定。新根 2 下沉：子 5（下标 2）和 3（下标 3），较大的 <b>5</b>。2 &lt; 5，交换。"},
-{vals:[5,2,3,1,4,7],hn:5,swap:[1,4],sift:-1,lk:[5],cap:"2 继续下沉：子 1（下标 4）和 4（下标 5），较大的 <b>4</b>。2 &lt; 4，交换。"},
-{vals:[5,4,3,1,2,7],hn:5,swap:null,sift:-1,lk:[5],cap:"2 到叶子，停止。<b>下沉完成</b>：<code>[5, 4, 3, 1, 2]</code>。"},
-{vals:[5,4,3,1,2,7],hn:5,swap:[0,4],sift:-1,lk:[5],cap:"<b>第2趟</b>：堆顶 A[1]=5 和末尾 A[5]=2 交换。"},
-{vals:[2,4,3,1,5,7],hn:4,swap:[0,1],sift:-1,lk:[4,5],cap:"5 锁定。新根 2 下沉：子 4（下标 2）和 3（下标 3），较大的 <b>4</b>。2 &lt; 4，交换。"},
-{vals:[4,2,3,1,5,7],hn:4,swap:null,sift:-1,lk:[4,5],cap:"2 到下标 2，子只有 1（下标 4）。2 &gt; 1，停止。<b>下沉完成</b>：<code>[4, 2, 3, 1]</code>。"},
-{vals:[4,2,3,1,5,7],hn:4,swap:[0,3],sift:-1,lk:[4,5],cap:"<b>第3趟</b>：堆顶 A[1]=4 和末尾 A[4]=1 交换。"},
-{vals:[1,2,3,4,5,7],hn:3,swap:[0,2],sift:-1,lk:[3,4,5],cap:"4 锁定。新根 1 下沉：子 2（下标 2）和 3（下标 3），较大的 <b>3</b>。1 &lt; 3，交换。"},
-{vals:[3,2,1,4,5,7],hn:3,swap:null,sift:-1,lk:[3,4,5],cap:"1 到叶子，停止。<b>下沉完成</b>：<code>[3, 2, 1]</code>。"},
-{vals:[3,2,1,4,5,7],hn:3,swap:[0,2],sift:-1,lk:[3,4,5],cap:"<b>第4趟</b>：堆顶 A[1]=3 和末尾 A[3]=1 交换。"},
-{vals:[1,2,3,4,5,7],hn:2,swap:[0,1],sift:-1,lk:[2,3,4,5],cap:"3 锁定。新根 1 的子只有 2（下标 2）。1 &lt; 2，交换。"},
-{vals:[2,1,3,4,5,7],hn:2,swap:null,sift:-1,lk:[2,3,4,5],cap:"<b>下沉完成</b>：<code>[2, 1]</code>。"},
-{vals:[2,1,3,4,5,7],hn:2,swap:[0,1],sift:-1,lk:[2,3,4,5],cap:"<b>第5趟</b>：堆顶 A[1]=2 和末尾 A[2]=1 交换。"},
-{vals:[1,2,3,4,5,7],hn:0,swap:null,sift:-1,lk:[0,1,2,3,4,5],cap:"<b>排序完成！</b><code>[1, 2, 3, 4, 5, 7]</code>。总 O(n log n)。"}
+{vals:[7,5,3,1,4,2],hn:6,swap:null,sift:-1,lk:[],line:1,cap:"<b>建堆完成</b>：大根堆 <code>[7, 5, 3, 1, 4, 2]</code>（上一节的结果）。根 A[1]=7 最大——升序排序，正好把它换到最后。"},
+{vals:[7,5,3,1,4,2],hn:6,swap:[0,5],sift:-1,lk:[],line:3,cap:"<b>第1趟</b>：堆顶 A[1]=7 和末尾 A[6]=2 交换——最大值先归位，但换上来的 2 大概率比孩子都小，得重新下沉。"},
+{vals:[2,5,3,1,4,7],hn:5,swap:[0,1],sift:-1,lk:[5],line:4,cap:"7 锁定。新根 2 下沉：子 5（下标 2）和 3（下标 3），较大的 <b>5</b>。2 &lt; 5，交换。"},
+{vals:[5,2,3,1,4,7],hn:5,swap:[1,4],sift:-1,lk:[5],line:4,cap:"2 继续下沉：子 1（下标 4）和 4（下标 5），较大的 <b>4</b>。2 &lt; 4，交换。"},
+{vals:[5,4,3,1,2,7],hn:5,swap:null,sift:-1,lk:[5],line:2,cap:"2 到叶子，停止。<b>下沉完成</b>：<code>[5, 4, 3, 1, 2]</code>。"},
+{vals:[5,4,3,1,2,7],hn:5,swap:[0,4],sift:-1,lk:[5],line:3,cap:"<b>第2趟</b>：堆顶 A[1]=5 和末尾 A[5]=2 交换。"},
+{vals:[2,4,3,1,5,7],hn:4,swap:[0,1],sift:-1,lk:[4,5],line:4,cap:"5 锁定。新根 2 下沉：子 4（下标 2）和 3（下标 3），较大的 <b>4</b>。2 &lt; 4，交换。"},
+{vals:[4,2,3,1,5,7],hn:4,swap:null,sift:-1,lk:[4,5],line:2,cap:"2 到下标 2，子只有 1（下标 4）。2 &gt; 1，停止。<b>下沉完成</b>：<code>[4, 2, 3, 1]</code>。"},
+{vals:[4,2,3,1,5,7],hn:4,swap:[0,3],sift:-1,lk:[4,5],line:3,cap:"<b>第3趟</b>：堆顶 A[1]=4 和末尾 A[4]=1 交换。"},
+{vals:[1,2,3,4,5,7],hn:3,swap:[0,2],sift:-1,lk:[3,4,5],line:4,cap:"4 锁定。新根 1 下沉：子 2（下标 2）和 3（下标 3），较大的 <b>3</b>。1 &lt; 3，交换。"},
+{vals:[3,2,1,4,5,7],hn:3,swap:null,sift:-1,lk:[3,4,5],line:2,cap:"1 到叶子，停止。<b>下沉完成</b>：<code>[3, 2, 1]</code>。"},
+{vals:[3,2,1,4,5,7],hn:3,swap:[0,2],sift:-1,lk:[3,4,5],line:3,cap:"<b>第4趟</b>：堆顶 A[1]=3 和末尾 A[3]=1 交换。"},
+{vals:[1,2,3,4,5,7],hn:2,swap:[0,1],sift:-1,lk:[2,3,4,5],line:4,cap:"3 锁定。新根 1 的子只有 2（下标 2）。1 &lt; 2，交换。"},
+{vals:[2,1,3,4,5,7],hn:2,swap:null,sift:-1,lk:[2,3,4,5],line:2,cap:"<b>下沉完成</b>：<code>[2, 1]</code>。"},
+{vals:[2,1,3,4,5,7],hn:2,swap:[0,1],sift:-1,lk:[2,3,4,5],line:3,cap:"<b>第5趟</b>：堆顶 A[1]=2 和末尾 A[2]=1 交换——这是最后一次交换，剩下 1 个元素自然就位。"},
+{vals:[1,2,3,4,5,7],hn:0,swap:null,sift:-1,lk:[0,1,2,3,4,5],line:6,cap:"<b>排序完成！</b><code>[1, 2, 3, 4, 5, 7]</code>。总 O(n log n)——n-1 趟，每趟下沉最多 O(log n)。"}
 ],hsC=0;
 function hsR(){var s=hsS[hsC],n=s.vals.length,hn=s.hn,pos=treePos(hn),sg='';
 for(var i=0;i<hn;i++){[2*i+1,2*i+2].forEach(function(ch){if(ch<hn)sg+='<line x1="'+pos[i].x+'" y1="'+(pos[i].y+24)+'" x2="'+pos[ch].x+'" y2="'+(pos[ch].y-24)+'" stroke="var(--bd2)" stroke-width="0.5"/>'})}
@@ -445,7 +538,8 @@ var f,st,tf;if(iSw){f='var(--orb)';st='var(--or)';tf='var(--or)'}else if(iSf){f=
 sg+='<circle cx="'+pos[i].x+'" cy="'+pos[i].y+'" r="24" fill="'+f+'" stroke="'+st+'" stroke-width="1.2"/><text x="'+pos[i].x+'" y="'+pos[i].y+'" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="'+tf+'" font-family="var(--sans)">'+s.vals[i]+'</text>'}
 document.getElementById('hs-svg').innerHTML=sg;
 var ae=document.getElementById('hs-arr');ae.innerHTML='';for(var i=0;i<n;i++){var cl=document.createElement('div'),cls='ac',iL=s.lk.indexOf(i)!==-1,iSw=s.swap&&(s.swap[0]===i||s.swap[1]===i),iSf=s.sift===i;if(iL)cls+=' lk';else if(iSw)cls+=' sw';else if(iSf)cls+=' pp';cl.className=cls;cl.innerHTML=s.vals[i]+'<span class="ci">'+D(i)+'</span>';ae.appendChild(cl)}
-document.getElementById('hs-cap').innerHTML=s.cap;document.getElementById('hs-pb').disabled=hsC===0;document.getElementById('hs-nb').disabled=hsC===hsS.length-1;mkDots(document.getElementById('hs-dots'),hsS.length,hsC)}
+document.getElementById('hs-cap').innerHTML=s.cap;document.getElementById('hs-pb').disabled=hsC===0;document.getElementById('hs-nb').disabled=hsC===hsS.length-1;mkDots(document.getElementById('hs-dots'),hsS.length,hsC);
+hlLines('hs-code',s.line)}
 function hsGo(d){var n=hsC+d;if(n>=0&&n<hsS.length){hsC=n;hsR()}}
 hsR();
 
