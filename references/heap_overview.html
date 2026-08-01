@@ -46,6 +46,10 @@ hr{border:none;border-top:1px solid var(--bd);margin:36px 0}
 .expand-btn:hover{opacity:1!important;background:var(--blb);color:var(--bl);border-color:var(--bl)}
 .viz-wide{position:fixed!important;top:16px;left:16px;right:16px;bottom:16px;width:auto!important;max-width:none!important;margin:0!important;z-index:9999;overflow:auto;background:var(--bg)!important;border-radius:12px!important;box-shadow:0 0 0 9999px rgba(0,0,0,.4)}
 .viz-wide .expand-btn{opacity:.6}
+.viz-zoom{display:none;position:absolute;top:8px;right:44px;align-items:center;gap:6px;z-index:10;padding:3px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--bg2);color:var(--tx2);font-size:12px;font-family:var(--sans)}
+.viz-wide .viz-zoom{display:flex}
+.viz-zoom input[type=range]{width:90px;accent-color:var(--bl);cursor:pointer}
+.viz-wide .code-panel{max-height:32vh;overflow:auto}
 .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .tab{padding:6px 14px;border-radius:8px;font-size:14px;font-weight:500;border:1px solid var(--bd);background:var(--bg2);color:var(--tx2);cursor:pointer;font-family:var(--sans)}
 .tab:hover{opacity:.8}
@@ -423,7 +427,7 @@ void HeapSort(int A[], int len) {
 function treePos(n){var pos=[];if(!n)return pos;for(var i=0;i<n;i++){var lv=Math.floor(Math.log2(i+1)),idx=i-(Math.pow(2,lv)-1),cnt=Math.pow(2,lv),H=Math.min(60,220/Math.ceil(Math.log2(n+1))),span=600,gap=span/cnt;pos.push({x:50+gap*(idx+.5),y:40+lv*H})}return pos}
 function mkDots(el,t,c){el.innerHTML='';for(var i=0;i<t;i++){var d=document.createElement('div');d.className='dot'+(i===c?' on':'');el.appendChild(d)}}
 function D(i){return i+1}
-function hlLines(id,line){var ls=document.getElementById(id).children;for(var i=0;i<ls.length;i++) ls[i].classList.toggle('on',i===line)}
+function hlLines(id,line){var p=document.getElementById(id),ls=p.children;for(var i=0;i<ls.length;i++) ls[i].classList.toggle('on',i===line);if(line>=0&&p.scrollHeight>p.clientHeight){var el=ls[line],top=el.offsetTop,bot=top+el.offsetHeight;if(top<p.scrollTop)p.scrollTop=top;else if(bot>p.scrollTop+p.clientHeight)p.scrollTop=bot-p.clientHeight}}
 
 /* === Push/Pop === */
 var pushS=[
@@ -548,9 +552,11 @@ hsR();
 var VizExpand=(function(){
 var icoExpand='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8.5 1H13v4.5M5.5 13H1V8.5"/></svg>';
 var icoClose='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
-var overlay=null,activeEl=null,placeholder=null,savedOverflow='';
-function open(el){if(activeEl)return;activeEl=el;placeholder=document.createComment('viz-expand');el.parentNode.insertBefore(placeholder,el);document.body.appendChild(el);el.classList.add('viz-wide');savedOverflow=document.body.style.overflow;document.body.style.overflow='hidden';overlay=document.createElement('div');overlay.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;z-index:9998';overlay.addEventListener('click',close);document.body.appendChild(overlay);el.querySelector('.expand-btn').innerHTML=icoClose;el.querySelector('.expand-btn').title='收起';window.dispatchEvent(new Event('resize'))}
-function close(){if(!activeEl)return;activeEl.classList.remove('viz-wide');if(placeholder&&placeholder.parentNode){placeholder.parentNode.insertBefore(activeEl,placeholder);placeholder.parentNode.removeChild(placeholder)}placeholder=null;document.body.style.overflow=savedOverflow;if(overlay&&overlay.parentNode)overlay.parentNode.removeChild(overlay);overlay=null;activeEl.querySelector('.expand-btn').innerHTML=icoExpand;activeEl.querySelector('.expand-btn').title='展开';window.dispatchEvent(new Event('resize'));activeEl=null}
+var overlay=null,activeEl=null,placeholder=null,savedOverflow='',zoomCtl=null,zoomRange=null,zoomLabel=null;
+function applyZoom(pct){if(!activeEl)return;var svgs=activeEl.querySelectorAll('svg');for(var i=0;i<svgs.length;i++){if(pct>=100){svgs[i].style.width='';svgs[i].style.display='';svgs[i].style.margin=''}else{svgs[i].style.width=pct+'%';svgs[i].style.display='block';svgs[i].style.margin='0 auto'}}if(zoomRange)zoomRange.value=pct;if(zoomLabel)zoomLabel.textContent=pct+'%'}
+function fitZoom(){var z=100;applyZoom(z);while(z>20&&activeEl.scrollHeight>activeEl.clientHeight+4){z-=5;applyZoom(z)}}
+function open(el){if(activeEl)return;activeEl=el;placeholder=document.createComment('viz-expand');el.parentNode.insertBefore(placeholder,el);document.body.appendChild(el);el.classList.add('viz-wide');zoomCtl=document.createElement('div');zoomCtl.className='viz-zoom';zoomCtl.innerHTML='<input type="range" min="20" max="100" step="5" value="100"><span>100%</span>';zoomRange=zoomCtl.querySelector('input');zoomLabel=zoomCtl.querySelector('span');zoomRange.addEventListener('input',function(){applyZoom(+zoomRange.value)});zoomRange.addEventListener('keydown',function(e){e.stopPropagation()});el.appendChild(zoomCtl);savedOverflow=document.body.style.overflow;document.body.style.overflow='hidden';overlay=document.createElement('div');overlay.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;z-index:9998';overlay.addEventListener('click',close);document.body.appendChild(overlay);el.querySelector('.expand-btn').innerHTML=icoClose;el.querySelector('.expand-btn').title='收起';window.dispatchEvent(new Event('resize'));fitZoom()}
+function close(){if(!activeEl)return;activeEl.classList.remove('viz-wide');var svgs=activeEl.querySelectorAll('svg');for(var i=0;i<svgs.length;i++){svgs[i].style.width='';svgs[i].style.display='';svgs[i].style.margin=''}if(zoomCtl&&zoomCtl.parentNode)zoomCtl.parentNode.removeChild(zoomCtl);zoomCtl=zoomRange=zoomLabel=null;if(placeholder&&placeholder.parentNode){placeholder.parentNode.insertBefore(activeEl,placeholder);placeholder.parentNode.removeChild(placeholder)}placeholder=null;document.body.style.overflow=savedOverflow;if(overlay&&overlay.parentNode)overlay.parentNode.removeChild(overlay);overlay=null;activeEl.querySelector('.expand-btn').innerHTML=icoExpand;activeEl.querySelector('.expand-btn').title='展开';window.dispatchEvent(new Event('resize'));activeEl=null}
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&activeEl){close();e.preventDefault()}});
 var els=document.querySelectorAll('.w');
 for(var i=0;i<els.length;i++){var btn=document.createElement('button');btn.className='expand-btn';btn.title='展开';btn.innerHTML=icoExpand;(function(el){btn.addEventListener('click',function(e){e.stopPropagation();if(activeEl===el)close();else open(el)})})(els[i]);els[i].appendChild(btn)}

@@ -39,6 +39,10 @@ hr{border:none;border-top:1px solid var(--bd);margin:36px 0}
 .expand-btn:hover{opacity:1!important;background:var(--blb);color:var(--bl);border-color:var(--bl)}
 .viz-wide{position:fixed!important;top:16px;left:16px;right:16px;bottom:16px;width:auto!important;max-width:none!important;margin:0!important;z-index:9999;overflow:auto;background:var(--bg)!important;border-radius:12px!important;box-shadow:0 0 0 9999px rgba(0,0,0,.4)}
 .viz-wide .expand-btn{opacity:.6}
+.viz-zoom{display:none;position:absolute;top:8px;right:44px;align-items:center;gap:6px;z-index:10;padding:3px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--bg2);color:var(--tx2);font-size:12px;font-family:var(--sans)}
+.viz-wide .viz-zoom{display:flex}
+.viz-zoom input[type=range]{width:90px;accent-color:var(--bl);cursor:pointer}
+.viz-wide .code-panel{max-height:32vh;overflow:auto}
 .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .tab{padding:6px 14px;border-radius:8px;font-size:14px;font-weight:500;border:1px solid var(--bd);background:var(--bg2);color:var(--tx2);cursor:pointer;font-family:var(--sans)}
 .tab:hover{opacity:.8}

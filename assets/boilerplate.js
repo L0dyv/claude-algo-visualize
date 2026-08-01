@@ -9,10 +9,17 @@ function D(i){return i+1}
 // ============================================================
 // 代码高亮辅助（当动画需要与代码联动时嵌入）
 // 用法：在 render 函数末尾调用 hlLines('codeId', s.line)
+// 面板可滚动时（如 VizExpand 展开态限高），自动把高亮行滚进可见区；
+// 只调整面板自身 scrollTop，不会带动页面滚动
 // ============================================================
 function hlLines(id,line){
-  var ls=document.getElementById(id).children;
+  var p=document.getElementById(id),ls=p.children;
   for(var i=0;i<ls.length;i++) ls[i].classList.toggle('on',i===line);
+  if(line>=0&&p.scrollHeight>p.clientHeight){
+    var el=ls[line],top=el.offsetTop,bot=top+el.offsetHeight;
+    if(top<p.scrollTop) p.scrollTop=top;
+    else if(bot>p.scrollTop+p.clientHeight) p.scrollTop=bot-p.clientHeight;
+  }
 }
 
 
@@ -134,16 +141,34 @@ document.addEventListener('keydown',function(e){
 
 
 // ============================================================
-// VizExpand — 动画容器展开/收起（两态）
+// VizExpand — 动画容器展开/收起（两态）+ 展开态缩放
 // 为每个 .w 容器右上角添加展开按钮
 // 点击切换：正常 ↔ 页面全屏（覆盖层）
 // 支持 ESC 和点击遮罩关闭
+// 展开态提供 SVG 缩放滑杆（20%~100%），打开时自动收缩到一屏放得下
 // 页面加载后自动初始化，嵌入即可
 // ============================================================
 var VizExpand=(function(){
   var icoExpand='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8.5 1H13v4.5M5.5 13H1V8.5"/></svg>';
   var icoClose='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
-  var overlay=null,activeEl=null,placeholder=null,savedOverflow='';
+  var overlay=null,activeEl=null,placeholder=null,savedOverflow='',zoomCtl=null,zoomRange=null,zoomLabel=null;
+
+  function applyZoom(pct){
+    if(!activeEl)return;
+    var svgs=activeEl.querySelectorAll('svg');
+    for(var i=0;i<svgs.length;i++){
+      if(pct>=100){svgs[i].style.width='';svgs[i].style.display='';svgs[i].style.margin='';}
+      else{svgs[i].style.width=pct+'%';svgs[i].style.display='block';svgs[i].style.margin='0 auto';}
+    }
+    if(zoomRange)zoomRange.value=pct;
+    if(zoomLabel)zoomLabel.textContent=pct+'%';
+  }
+
+  function fitZoom(){
+    var z=100;
+    applyZoom(z);
+    while(z>20&&activeEl.scrollHeight>activeEl.clientHeight+4){z-=5;applyZoom(z);}
+  }
 
   function open(el){
     if(activeEl)return;
@@ -152,6 +177,14 @@ var VizExpand=(function(){
     el.parentNode.insertBefore(placeholder,el);
     document.body.appendChild(el);
     el.classList.add('viz-wide');
+    zoomCtl=document.createElement('div');
+    zoomCtl.className='viz-zoom';
+    zoomCtl.innerHTML='<input type="range" min="20" max="100" step="5" value="100"><span>100%</span>';
+    zoomRange=zoomCtl.querySelector('input');
+    zoomLabel=zoomCtl.querySelector('span');
+    zoomRange.addEventListener('input',function(){applyZoom(+zoomRange.value)});
+    zoomRange.addEventListener('keydown',function(e){e.stopPropagation()});
+    el.appendChild(zoomCtl);
     savedOverflow=document.body.style.overflow;
     document.body.style.overflow='hidden';
     overlay=document.createElement('div');
@@ -161,11 +194,16 @@ var VizExpand=(function(){
     el.querySelector('.expand-btn').innerHTML=icoClose;
     el.querySelector('.expand-btn').title='收起';
     window.dispatchEvent(new Event('resize'));
+    fitZoom();
   }
 
   function close(){
     if(!activeEl)return;
     activeEl.classList.remove('viz-wide');
+    var svgs=activeEl.querySelectorAll('svg');
+    for(var i=0;i<svgs.length;i++){svgs[i].style.width='';svgs[i].style.display='';svgs[i].style.margin='';}
+    if(zoomCtl&&zoomCtl.parentNode)zoomCtl.parentNode.removeChild(zoomCtl);
+    zoomCtl=zoomRange=zoomLabel=null;
     if(placeholder&&placeholder.parentNode){
       placeholder.parentNode.insertBefore(activeEl,placeholder);
       placeholder.parentNode.removeChild(placeholder);
