@@ -1,5 +1,7 @@
 # claude-algo-visualize
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
+
 [中文](README.md)
 
 An attempt to distill Claude Desktop's visualization capability into a standalone, reusable skill for interactive data structure and algorithm teaching.
@@ -63,3 +65,7 @@ The skill activates automatically when you ask Claude Code to:
 ## Acknowledgments
 
 This project thanks the [Linux.do](https://linux.do) community for promoting open-source sharing.
+
+## License
+
+This project is licensed under the [MITNC-1.0 (MIT + NO CLAUDE License)](./LICENSE) (`LicenseRef-MITNC-1.0`).

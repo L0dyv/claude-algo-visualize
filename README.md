@@ -1,5 +1,7 @@
 # claude-algo-visualize
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
+
 [English](README.en.md)
 
 尝试将 Claude Desktop 的可视化功能提炼为可独立使用的 skill，专注数据结构与算法的交互式教学可视化。
@@ -63,3 +65,7 @@ claude-algo-visualize/
 ## 致谢
 
 本项目感谢 [Linux.do](https://linux.do) 社区对开源分享与传播的推动。
+
+## 许可证
+
+本项目采用 [MITNC-1.0（MIT + NO CLAUDE License）](./LICENSE) 协议，SPDX 标识：`LicenseRef-MITNC-1.0`。

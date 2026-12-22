@@ -3,7 +3,7 @@
   "version": "1.3.0",
   "description": "Claude Code skill for generating interactive single-file HTML pages for data structure and algorithm visualization",
   "author": "L0dyv",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://github.com/L0dyv/claude-algo-visualize#readme",
   "repository": {
     "type": "git",
